@@ -35,9 +35,12 @@ describe('D4 workflow callers', () => {
     const pin = '@4b1e9353d8c39748cc192d69e4d9c8cc319b0c03';
 
     expect(ci).toContain(`capability-ci.yml${pin}`);
+    expect(ci).toContain('run_package_smoke: false');
+    expect(ci).toContain('needs: [capability, python-domain, local-artifact]');
     expect(ci).toContain('os: [ubuntu-latest, windows-latest]');
-    expect(ci).toContain('npm run artifact:conformance');
-    expect(ci).toContain('npm run package:smoke');
+    expect(ci).toMatch(
+      /local-artifact:[\s\S]*?actions\/setup-python@[\s\S]*?python-version: '3\.11'[\s\S]*?python -m pip install -e '\.\[dev\]'[\s\S]*?npm ci[\s\S]*?npm run package:smoke[\s\S]*?npm run artifact:conformance/u,
+    );
     expect(security).toContain(`capability-security.yml${pin}`);
     expect(security).toMatch(
       /python-dependency-audit:\s+name: Python dependency audit\s+runs-on: ubuntu-latest\s+permissions:\s+contents: read/u,

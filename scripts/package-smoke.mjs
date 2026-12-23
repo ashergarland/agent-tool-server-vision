@@ -12,6 +12,35 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
+const comparisonDiagnostic = (response) => {
+  const result = response.result;
+  let code = 'unavailable';
+  let missingDependency = false;
+  if (result?.isError === true) {
+    try {
+      const payload = JSON.parse(result.content?.[0]?.text);
+      const knownCodes = [
+        'bad_request',
+        'forbidden',
+        'not_found',
+        'limit_exceeded',
+        'rate_limited',
+        'timeout',
+        'upstream_error',
+        'internal_error',
+      ];
+      if (knownCodes.includes(payload.code)) code = payload.code;
+      missingDependency = payload.message === 'Python vision dependencies are not installed';
+    } catch {
+      // Only report known structured fields, never arbitrary worker output.
+    }
+  }
+  return (
+    `isError=${result?.isError === true}, code=${code}, missingPythonDependency=${missingDependency}, ` +
+    `hasStructuredContent=${result?.structuredContent != null}`
+  );
+};
+
 const runNode = (args, options = {}) => {
   const result = spawnSync(process.execPath, args, {
     cwd: repositoryRoot,
@@ -35,7 +64,7 @@ const runNpm = (args, options = {}) => {
 };
 
 class McpClient {
-  constructor(entrypoint, cwd, processTemp) {
+  constructor(entrypoint, cwd, processTemp, environment) {
     this.buffer = '';
     this.nextId = 1;
     this.pending = new Map();
@@ -44,7 +73,7 @@ class McpClient {
     this.child = spawn(process.execPath, [entrypoint], {
       cwd,
       env: {
-        ...process.env,
+        ...environment,
         USERPROFILE: processTemp,
         TEMP: processTemp,
         TMP: processTemp,
@@ -243,6 +272,9 @@ const main = async () => {
       PATH: process.env['PATH'] ?? '',
       ...(process.env['SYSTEMROOT'] ? { SYSTEMROOT: process.env['SYSTEMROOT'] } : {}),
       ...(process.env['WINDIR'] ? { WINDIR: process.env['WINDIR'] } : {}),
+      ...(process.env['VISION_PYTHON_PATH']
+        ? { VISION_PYTHON_PATH: process.env['VISION_PYTHON_PATH'] }
+        : {}),
       TEMP: consumer,
       TMP: consumer,
       TMPDIR: consumer,
@@ -296,7 +328,7 @@ const main = async () => {
         '<svg xmlns="http://www.w3.org/2000/svg"><text>&xxe;</text></svg>',
     );
 
-    client = new McpClient(installedEntry, consumer, processTemp);
+    client = new McpClient(installedEntry, consumer, processTemp, minimalEnvironment);
     const initialized = await client.initialize();
     assert(initialized.result?.serverInfo, 'Packed entrypoint returned no MCP server identity');
     assert(
@@ -358,7 +390,7 @@ const main = async () => {
       compared.result?.isError !== true &&
         compared.result?.structuredContent?.similarityScore === 1 &&
         compared.result?.structuredContent?.changedPixels === 0,
-      'Packed worker failed to compare identical raster images',
+      `Packed worker failed to compare identical raster images (${comparisonDiagnostic(compared)})`,
     );
     const unsafe = await client.request('tools/call', {
       name: 'analyze_image',
