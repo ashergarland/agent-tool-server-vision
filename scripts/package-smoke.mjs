@@ -239,7 +239,41 @@ const main = async () => {
       assert(((await stat(installedBin)).mode & 0o111) !== 0, 'Installed bin is not executable');
     }
 
+    const minimalEnvironment = {
+      PATH: process.env['PATH'] ?? '',
+      ...(process.env['SYSTEMROOT'] ? { SYSTEMROOT: process.env['SYSTEMROOT'] } : {}),
+      ...(process.env['WINDIR'] ? { WINDIR: process.env['WINDIR'] } : {}),
+      TEMP: consumer,
+      TMP: consumer,
+      TMPDIR: consumer,
+    };
+    const missingRoots = spawnSync(process.execPath, [installedEntry], {
+      cwd: consumer,
+      env: minimalEnvironment,
+      encoding: 'utf8',
+      timeout: 15_000,
+      windowsHide: true,
+    });
+    assert(
+      missingRoots.status !== 0 && missingRoots.stderr.includes('VISION_ALLOWED_ROOTS'),
+      'Packed entrypoint accepted missing allowed roots',
+    );
+    const missingPython = spawnSync(process.execPath, [installedEntry], {
+      cwd: consumer,
+      env: {
+        ...minimalEnvironment,
+        VISION_ALLOWED_ROOTS: consumer,
+        VISION_PYTHON_PATH: join(consumer, 'missing-python'),
+      },
+      encoding: 'utf8',
+      timeout: 15_000,
+      windowsHide: true,
+    });
+    assert(missingPython.status !== 0 && !missingPython.error, 'Missing Python was not rejected');
+
     const fixture = join(consumer, 'smoke.svg');
+    const raster = join(consumer, 'smoke.png');
+    const unsafeSvg = join(consumer, 'unsafe.svg');
     const processTemp = join(consumer, 'process-temp');
     await mkdir(processTemp);
     await writeFile(
@@ -248,6 +282,18 @@ const main = async () => {
         '<rect width="400" height="200" fill="#ffffff"/>' +
         '<text x="10" y="30">Revision state</text><text x="10" y="60">Degraded</text>' +
         '<text x="10" y="90">server_started address=127.0.0.1 port=4321</text></svg>',
+    );
+    await writeFile(
+      raster,
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGP8//8/AymAiSTVoxpGNQwpDQBVbQMdPVIhQwAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    );
+    await writeFile(
+      unsafeSvg,
+      '<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>' +
+        '<svg xmlns="http://www.w3.org/2000/svg"><text>&xxe;</text></svg>',
     );
 
     client = new McpClient(installedEntry, consumer, processTemp);
@@ -295,6 +341,30 @@ const main = async () => {
       'Packed worker did not return listener evidence',
     );
     assert(result?.fallbackUsed === false, 'Packed worker unexpectedly used fallback');
+    assert(
+      result.facts.every(
+        (fact) => fact.evidence && fact.provenance?.source === 'embedded_svg_text',
+      ),
+      'Packed worker omitted visual evidence or provenance',
+    );
+    const compared = await client.request('tools/call', {
+      name: 'compare_images',
+      arguments: {
+        before: { kind: 'local_path', path: raster },
+        after: { kind: 'local_path', path: raster },
+      },
+    });
+    assert(
+      compared.result?.isError !== true &&
+        compared.result?.structuredContent?.similarityScore === 1 &&
+        compared.result?.structuredContent?.changedPixels === 0,
+      'Packed worker failed to compare identical raster images',
+    );
+    const unsafe = await client.request('tools/call', {
+      name: 'analyze_image',
+      arguments: { image: { kind: 'local_path', path: unsafeSvg } },
+    });
+    assert(unsafe.result?.isError === true, 'Packed worker accepted unsafe SVG');
 
     const exit = await client.shutdown();
     assert(exit.code === 0, `Packed entrypoint exited with code ${String(exit.code)}`);
