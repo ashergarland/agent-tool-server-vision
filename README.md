@@ -25,7 +25,7 @@ Python worker
 The migration follows the non-TypeScript worker seam documented by the D4 template at
 `4b5a5d93c99614a6ca64d65e10f56918c45f1472`. It uses Agent Tool Platform runtime/application and
 process mechanics from the Platform line represented by
-`98ec8162fb11d5c04aee9e6f7b3625a472a0180d`. Python remains the domain implementation; image and OCR
+`4b1e9353d8c39748cc192d69e4d9c8cc319b0c03`. Python remains the domain implementation; image and OCR
 behavior was not rewritten in TypeScript.
 
 ## Tools
@@ -169,6 +169,9 @@ npm run test:coverage
 npm run build
 npm run openapi:emit
 npm run metadata:validate
+npm run deployment:validate
+npm run deployment:conformance
+npm run artifact:conformance
 npm run package:smoke
 
 ruff check .
@@ -177,16 +180,10 @@ mypy
 pytest
 ```
 
-Deployment contract validation uses a built checkout of the exact Platform revision:
-
-```bash
-AGENT_TOOL_PLATFORM_CHECKOUT=/path/to/platform-at-98ec816 npm run deployment:validate
-AGENT_TOOL_PLATFORM_CHECKOUT=/path/to/platform-at-98ec816 npm run deployment:conformance
-```
-
 The package smoke packs and installs the real npm artifact outside the repository, imports its
 public API, invokes the installed stdio executable through the packaged Python worker, checks for
-non-protocol stdout, and verifies clean shutdown. Nothing is published.
+non-protocol stdout, and verifies clean shutdown. Artifact conformance additionally checks Platform
+preparation, archive integrity, lifecycle restrictions, and negative cases. Nothing is published.
 
 ## License
 

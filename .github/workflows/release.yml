@@ -27,12 +27,12 @@ permissions:
 
 jobs:
   # Agent Tool Platform workflow pin:
-  # 98ec8162fb11d5c04aee9e6f7b3625a472a0180d
+  # 4b1e9353d8c39748cc192d69e4d9c8cc319b0c03
   release:
     permissions:
       contents: write
       id-token: write
-    uses: ashergarland/agent-tool-platform/.github/workflows/capability-release.yml@98ec8162fb11d5c04aee9e6f7b3625a472a0180d
+    uses: ashergarland/agent-tool-platform/.github/workflows/capability-release.yml@4b1e9353d8c39748cc192d69e4d9c8cc319b0c03
     with:
       version: ${{ inputs.version || '' }}
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}

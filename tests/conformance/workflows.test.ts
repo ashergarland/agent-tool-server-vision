@@ -15,7 +15,7 @@ describe('D4 workflow callers', () => {
     expect(workflow).toContain('  contents: write');
     expect(workflow).toContain('  id-token: write');
     expect(workflow).toContain(
-      'uses: ashergarland/agent-tool-platform/.github/workflows/capability-release.yml@98ec8162fb11d5c04aee9e6f7b3625a472a0180d',
+      'uses: ashergarland/agent-tool-platform/.github/workflows/capability-release.yml@4b1e9353d8c39748cc192d69e4d9c8cc319b0c03',
     );
     expect(workflow).toContain("version: ${{ inputs.version || '' }}");
     expect(workflow).toContain(
@@ -32,9 +32,12 @@ describe('D4 workflow callers', () => {
       load('../../.github/workflows/ci.yml'),
       load('../../.github/workflows/security.yml'),
     ]);
-    const pin = '@98ec8162fb11d5c04aee9e6f7b3625a472a0180d';
+    const pin = '@4b1e9353d8c39748cc192d69e4d9c8cc319b0c03';
 
     expect(ci).toContain(`capability-ci.yml${pin}`);
+    expect(ci).toContain('os: [ubuntu-latest, windows-latest]');
+    expect(ci).toContain('npm run artifact:conformance');
+    expect(ci).toContain('npm run package:smoke');
     expect(security).toContain(`capability-security.yml${pin}`);
     expect(security).toMatch(
       /python-dependency-audit:\s+name: Python dependency audit\s+runs-on: ubuntu-latest\s+permissions:\s+contents: read/u,
