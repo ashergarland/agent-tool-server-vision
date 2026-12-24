@@ -38,6 +38,7 @@
     "deployment:conformance": "node scripts/run-deployment-conformance.mjs",
     "package:smoke": "node scripts/package-smoke.mjs",
     "artifact:conformance": "node scripts/local-artifact-conformance.mjs",
+    "artifact:diagnostic": "node scripts/prepared-launch-diagnostic.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

@@ -41,6 +41,9 @@ describe('D4 workflow callers', () => {
     expect(ci).toMatch(
       /local-artifact:[\s\S]*?actions\/setup-python@[\s\S]*?python-version: '3\.11'[\s\S]*?python -m pip install -e '\.\[dev\]'[\s\S]*?npm ci[\s\S]*?npm run package:smoke[\s\S]*?npm run artifact:conformance/u,
     );
+    expect(ci).toMatch(
+      /id: prepared_diagnostic\s+run: npm run artifact:diagnostic\s+- run: npm run artifact:conformance\s+if: \$\{\{ !cancelled\(\) && \(success\(\) \|\| steps\.prepared_diagnostic\.outcome == 'failure'\) \}\}/u,
+    );
     expect(security).toContain(`capability-security.yml${pin}`);
     expect(security).toMatch(
       /python-dependency-audit:\s+name: Python dependency audit\s+runs-on: ubuntu-latest\s+permissions:\s+contents: read/u,
