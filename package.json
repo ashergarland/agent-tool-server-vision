@@ -63,11 +63,11 @@
     "ocr"
   ],
   "dependencies": {
-    "@agent-tool-platform/runtime": "0.5.1",
+    "@agent-tool-platform/runtime": "0.5.2",
     "zod": "4.6.6"
   },
   "devDependencies": {
-    "@agent-tool-platform/testkit": "0.5.1",
+    "@agent-tool-platform/testkit": "0.5.2",
     "@types/node": "22.20.1",
     "@vitest/coverage-v8": "4.1.12",
     "eslint": "9.39.5",
