@@ -1,10 +1,14 @@
 # Vision behavior specification
 
-Reviewed against main `833d97c76d92ca833650d826fb1348090df1d5a8`. This page describes observed
-behavior, not approval of a new product decision. **Supported** means backed by the linked
-implementation and evidence, not that every path has end-to-end coverage. **Proposed** cases are
-acceptance targets, not shipped guarantees. **Unresolved** identifies discrepancies or missing
-evidence. The [shared standards issue](https://github.com/ashergarland/agent-tool-platform/issues/34)
+Reviewed against main `833d97c76d92ca833650d826fb1348090df1d5a8`. This page distinguishes
+documented policy from implementation observations and unverified cases. Lifecycle describes
+intent: `unassigned` means an owner decision establishing the intended status has not been
+identified; `proposed` describes an unapproved target. Evidence is independent of lifecycle:
+`partial` means the linked evidence covers some, but not all, described cases; `missing` means
+the stated case lacks evidence. Implementation and tests alone do not establish supported intent.
+Documented policy links identify existing statements, not independent proof of owner approval.
+Unresolved discrepancies remain open for the relevant owner. The
+[shared standards issue](https://github.com/ashergarland/agent-tool-platform/issues/34)
 is a coordination reference, not a dependency on an unpublished contract.
 
 The public, machine-readable definitions are the
@@ -28,6 +32,9 @@ those contracts. See [configuration](configuration.md), [assets and privacy](ass
 ## Rules and acceptance evidence
 
 ### VISION-001 — Artifact-producing tools and authorization
+
+**Lifecycle: unassigned; evidence: partial.** Vision owns the tool declarations and domain
+behavior; Platform owns the mutation gate. The denial and annotation decisions remain unresolved.
 
 **Documented policy.** The [README](../README.md#profiles) says both tools are conservatively
 gated, including comparison without a diff: set `MUTATIONS_ENABLED=true` and retain confirmation
@@ -60,7 +67,7 @@ analysis invocation, not the mutation gate or artifact authorization. The
 expectation mismatch, not evidence of an authorization bypass or a decision to change policy.
 The [unit test](../tests/unit/tools.test.ts) asserts the current annotations.
 
-**Proposed acceptance cases; not yet verified end to end.** With mutations disabled or required
+**Proposed acceptance cases; end-to-end evidence missing.** With mutations disabled or required
 confirmation denied, each write-classified call (including comparison with and without a diff) is
 denied before artifact creation: no ID, output file, or change to either original. With permission,
 comparison without a diff returns null and creates no artifact. With `includeDiff: true`, changed
@@ -76,7 +83,10 @@ cases; the no-changed-pixels case with `includeDiff: true` lacks a linked domain
 
 ### VISION-002 — Analyze an image
 
-**Supported.** For one valid reference, `analyze_image` returns bounded summary, extracted text,
+**Lifecycle: unassigned; evidence: partial.** Vision owns this rule. The
+[README tool description](../README.md#tools) documents the intended surface.
+
+**Observed implementation.** For one valid reference, `analyze_image` returns bounded summary, extracted text,
 facts, evidence, confidence, coordinates and provenance. Local SVG uses embedded text; raster
 requires OCR. If no supported fact pattern is found, the result records fallback and recommends
 native vision for unsupported semantics. It creates no artifact; raster OCR may use a configured
@@ -87,7 +97,10 @@ facts and fallback. See [handler](../src/vision_server/tools/analyze.py) and VIS
 
 ### VISION-003 — Extract text and layout
 
-**Supported.** Given a valid raster and available OCR provider, `extract_text_and_layout` returns
+**Lifecycle: unassigned; evidence: partial.** Vision owns this rule. See the
+[README tool description](../README.md#tools) and [provider policy](providers.md).
+
+**Observed implementation.** Given a valid raster and available OCR provider, `extract_text_and_layout` returns
 markdown, text, or CSV content, ordered blocks, dimensions, provider provenance, and optional
 normalized coordinates. It creates no artifact; managed OCR may transmit image bytes. Invalid
 input or provider failure returns an error; retry only retryable failures. For example, requesting
@@ -97,7 +110,10 @@ text with coordinates disabled returns blocks without boxes; the
 
 ### VISION-004 — Compare images
 
-**Supported.** Two valid rasters are compared locally using the requested threshold and region
+**Lifecycle: unassigned; evidence: partial.** Vision owns this rule. See the
+[README tool description](../README.md#tools) and VISION-001 for documented artifact policy.
+
+**Observed implementation.** Two valid rasters are compared locally using the requested threshold and region
 limit; results include similarity, dimensions, changed pixels and bounded regions. Optional diff
 storage and authorization are governed by VISION-001. Identical images yield zero changed pixels
 and no diff by default; different dimensions are reported. Invalid images fail; correct the inputs.
@@ -106,7 +122,10 @@ See [handler](../src/vision_server/tools/compare.py) and
 
 ### VISION-005 — Optimize a region
 
-**Supported.** Given a valid raster and in-bounds positive box, `optimize_image_region` crops,
+**Lifecycle: unassigned; evidence: partial.** Vision owns this rule. See the
+[README tool description](../README.md#tools) and VISION-001 for documented artifact policy.
+
+**Observed implementation.** Given a valid raster and in-bounds positive box, `optimize_image_region` crops,
 downscales without upscaling, and encodes PNG, JPEG, or WebP. It returns dimensions, byte counts,
 format, normalized box and an artifact ID; VISION-001 governs writes. For example, an out-of-bounds
 box is rejected; choose a box inside the image. See [handler](../src/vision_server/tools/optimize.py)
@@ -114,7 +133,11 @@ and [crop tests](../tests/test_tools.py).
 
 ### VISION-006 — Input and resource boundaries
 
-**Supported.** Inputs are strict discriminated `local_path` or `asset` objects, not bare strings,
+**Lifecycle: unassigned; evidence: partial.** Vision owns this rule. The
+[README input boundary](../README.md#image-input-boundary) and
+[configuration](configuration.md) document the policy.
+
+**Observed implementation.** Inputs are strict discriminated `local_path` or `asset` objects, not bare strings,
 URLs, or inline data. Local paths must resolve to regular files beneath configured absolute roots;
 assets must be accessible to the principal. Raster inputs require PNG, JPEG, or WebP magic and
 bounded bytes and pixels; only `analyze_image` accepts bounded local SVG with restricted XML and
@@ -128,7 +151,10 @@ and [SVG analysis tests](../tests/test_analysis.py).
 
 ### VISION-007 — Data handling
 
-**Supported.** Local processing keeps image data local; only configured managed raster OCR sends
+**Lifecycle: unassigned; evidence: partial.** Vision owns this rule; Platform owns scratch
+lifecycle. The [assets and privacy policy](assets-and-privacy.md) describes the data boundary.
+
+**Observed implementation.** Local processing keeps image data local; only configured managed raster OCR sends
 image bytes to a provider. Output is bounded and normalized, not a raw provider payload. Artifacts
 use opaque principal-scoped IDs, quotas and TTL; the default scratch store is removed on shutdown,
 while an explicitly configured asset root has a different lifetime. No routine logs should contain
@@ -139,7 +165,11 @@ asset is unavailable; recreate it under the correct principal. For example,
 
 ### VISION-008 — Profiles and OCR providers
 
-**Supported declarations.** `local-package` uses local filesystem/process and no external provider;
+**Lifecycle: unassigned; evidence: partial.** Vision owns profile and provider behavior; operators
+own provider identity and account policy. See [deployment](deployment.md) and
+[provider policy](providers.md).
+
+**Observed declarations and implementation.** `local-package` uses local filesystem/process and no external provider;
 `hybrid-azure-package` permits Azure raster OCR with explicitly configured identity. Both are
 mutating package profiles; neither declares hosted ingress. Local OCR requires the `ml` extra;
 hybrid requires the `azure` extra and valid configuration. Forced local or Azure does not switch;
@@ -153,7 +183,11 @@ configuration or credentials; do not retry non-retryable errors blindly.
 
 ### VISION-009 — Startup, readiness, cancellation and cleanup
 
-**Supported boundary.** Application assembly validates configuration and creates the worker
+**Lifecycle: unassigned; evidence: partial.** Vision owns its adapter; Platform owns process and
+scratch lifecycle. See [configuration](configuration.md) and
+[provider readiness](providers.md#local-provider-paddleocr) for documented boundaries.
+
+**Observed implementation.** Application assembly validates configuration and creates the worker
 adapter and Platform scratch workspace. A bounded one-shot Python process handles each call; the
 health operation checks core imports, roots, storage and required provider status. Local Paddle
 readiness checks imports, not model loading or inference. Azure configuration reports degraded
@@ -171,6 +205,9 @@ child termination/cleanup under all failures. See [worker](../src/vision_server/
 [adapter](../src/worker/client.ts).
 
 ### VISION-010 — Figure handoff
+
+**Lifecycle: unassigned; evidence: partial.** Vision owns image analysis; Document Optimizer owns
+document parsing and figure extraction. Evidence for an integrated handoff is missing.
 
 **Existing boundary, future handoff.** Vision can analyze one already-extracted image reference;
 it does not parse or retrieve a surrounding document.
