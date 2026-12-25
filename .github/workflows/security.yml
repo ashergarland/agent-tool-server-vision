@@ -35,7 +35,50 @@ jobs:
           cache: pip
       - run: pip install 'pip-audit==2.10.1'
       - name: Audit Python runtime and provider dependencies
-        run: pip-audit -r <(printf '%s\n' '.[azure,ml]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$(mktemp)"
+          trap 'rm -f "$report"' EXIT
+          status=0
+          pip-audit -r <(printf '%s\n' '.[azure,ml]') --format=json --output "$report" || status=$?
+          if [[ "$status" -gt 1 ]]; then exit "$status"; fi
+
+          # See README for the Vision risk decision and removal criteria.
+          python - "$report" "$status" <<'PY'
+          import json
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          dependencies = json.loads(Path(sys.argv[1]).read_text())["dependencies"]
+          for package in dependencies:
+              if "skip_reason" in package:
+                  print(f"Skipped {package['name']}: {package['skip_reason']}")
+          findings = [
+              (package["name"], package["version"], finding)
+              for package in dependencies
+              if "skip_reason" not in package
+              for finding in package["vulns"]
+          ]
+          if sys.argv[2] == "1" and not findings:
+              sys.exit("pip-audit failed without a vulnerability report")
+          expires = datetime(2027, 1, 23, tzinfo=timezone.utc)
+          blocked = False
+          for name, version, finding in findings:
+              advisory = finding["id"]
+              fixes = finding["fix_versions"]
+              if (
+                  (name.lower(), version, advisory) == ("pillow", "13.0.0", "CVE-2026-137940")
+                  and fixes == []
+                  and datetime.now(timezone.utc) < expires
+              ):
+                  print(f"Accepted until {expires.date()} UTC: {name} {version} {advisory}")
+              else:
+                  print(f"Blocking: {name} {version} {advisory} fixes={fixes}")
+                  blocked = True
+          sys.exit(int(blocked))
+          PY
 
   python-codeql:
     name: Python CodeQL

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveExecutable } from '@agent-tool-platform/runtime';
 import {
   materializeNpmLocalArtifact,
   NpmArtifactMaterializationError,
@@ -109,7 +110,12 @@ try {
   await rejects('invalid-input', async () =>
     materializeNpmLocalArtifact({ ...spec, lifecycleScripts: 'allowed' }, await options('scripts')),
   );
+  const allowed = join(temporary, 'allowed');
+  await mkdir(allowed);
+  const python = await resolveExecutable('python');
+  assert(isAbsolute(python), 'Expected an absolute Python executable');
   const result = await runNpmLocalArtifactConformance({
+    launchPaths: { VISION_ALLOWED_ROOTS: allowed, VISION_PYTHON_PATH: python },
     spec,
     materialization: await options('conformance'),
     expectedOutput: '',

@@ -185,6 +185,21 @@ public API, invokes the installed stdio executable through the packaged Python w
 non-protocol stdout, and verifies clean shutdown. Artifact conformance additionally checks Platform
 preparation, archive integrity, lifecycle restrictions, and negative cases. Nothing is published.
 
+## Temporary Pillow audit exception
+
+Vision maintainers accept [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+only for Pillow 13.0.0 until January 23, 2027 at 00:00 UTC. The Python audit reports the finding
+and blocks again at expiry or when it lists a fixed version. All other findings still block.
+
+The affected ImageMath integer division and modulo operations can crash a worker. Vision checks
+PNG, JPEG and WebP signatures, converts images to RGB and compares pixels with NumPy. The review
+found no direct use of the affected operations. Indirect use in optional providers remains uncertain.
+Reassess before changing input formats, image arithmetic or provider processing.
+
+Track the [upstream fix](https://github.com/python-pillow/Pillow/pull/10641). When a patched release
+is available, update the pin, remove this exception and rerun the audit with Azure and ML extras,
+the worker suite and both packed execution jobs.
+
 ## License
 
 MIT
