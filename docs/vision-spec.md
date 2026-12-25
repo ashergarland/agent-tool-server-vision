@@ -23,19 +23,27 @@ those contracts. See [configuration](configuration.md), [assets and privacy](ass
 | Inputs, assets, privacy, limits        | Vision; Platform owns scratch workspace             | VISION-001, 006–007; [configuration](configuration.md)                         | [security](../tests/test_security.py), [assets](../tests/test_assets.py), [imaging](../tests/test_imaging.py)                                      | End-to-end denied artifact writes not established            |
 | Profiles and providers                 | Vision; operators own provider identity and account | VISION-008; [profiles](../capability-profiles.json), [providers](providers.md) | [profile conformance](../tests/conformance/profile.test.ts), [provider tests](../tests/test_providers.py)                                          | No live provider or inference proof from readiness           |
 | Startup, health, cancellation, cleanup | Platform process lifecycle; Vision worker adapter   | VISION-009; [worker client](../src/worker/client.ts)                           | [worker tests](../tests/test_worker.py), [client tests](../tests/unit/worker-client.test.ts), [conformance](../tests/conformance/platform.test.ts) | Active Python cancellation and cleanup not proven end to end |
-| Document figure handoff                | Vision and future document capability owners        | VISION-010                                                                     | [round trip](../tests/integration/worker-roundtrip.test.ts)                                                                                        | No integrated handoff                                        |
+| Document figure handoff                | Vision and Document Optimizer                       | VISION-010                                                                     | [round trip](../tests/integration/worker-roundtrip.test.ts)                                                                                        | No integrated handoff                                        |
 
 ## Rules and acceptance evidence
 
 ### VISION-001 — Artifact-producing tools and authorization
 
-**Supported declarations and observed behavior.** Both tools are declared `kind: write`,
-`changesState: true`, and `readOnlyHint: false`; both set `destructiveHint: false`.
+**Documented policy.** The [README](../README.md#profiles) says both tools are conservatively
+gated, including comparison without a diff: set `MUTATIONS_ENABLED=true` and retain confirmation
+when appropriate.
+
+**Observed declarations and handler behavior.** Both tools are declared `kind: write`,
+`changesState: true`, and `readOnlyHint: false`; both set `destructiveHint: false`. These
+declarations and handler observations do not by themselves establish transport-level enforcement
+or approval of product intent.
 `compare_images` defaults `includeDiff` to false: it compares locally and returns a null
-`diffArtifactId`, without creating a diff. With `includeDiff: true` it may store a diff and return
-its opaque ID; if the bounding canvas exceeds the pixel limit it omits the diff with a warning.
+`diffArtifactId`, without creating a diff. With `includeDiff: true`, it stores a diff and returns
+its opaque ID when pixels changed, the bounding canvas is within the pixel limit, and storage
+succeeds. If no pixels changed, or changed pixels require a bounding canvas over the limit, it
+returns a null ID with a warning instead.
 `optimize_image_region` stores a crop and returns its ID. Neither operation overwrites its inputs.
-Both require the Platform mutation gate even when comparison has no diff; see
+See
 [definitions and handlers](../src/tools/definitions.ts), [compare](../src/vision_server/tools/compare.py),
 [optimize](../src/vision_server/tools/optimize.py), and [assets](assets-and-privacy.md).
 Invalid inputs, bounds, storage quota, or other worker failures return errors; correct the input or
@@ -55,11 +63,16 @@ The [unit test](../tests/unit/tools.test.ts) asserts the current annotations.
 **Proposed acceptance cases; not yet verified end to end.** With mutations disabled or required
 confirmation denied, each write-classified call (including comparison with and without a diff) is
 denied before artifact creation: no ID, output file, or change to either original. With permission,
-comparison without a diff returns null and creates no artifact; comparison with a diff and
-optimization return artifacts accessible to the caller but not another principal, while originals
-remain byte-identical. Add Vision domain and application-level tests to establish the actual gate,
-confirmation, storage, and no-output paths; distinguish rejected calls from storage failures. The
-current store isolation tests and declared routing do not prove these end-to-end denial cases.
+comparison without a diff returns null and creates no artifact. With `includeDiff: true`, changed
+pixels, a within-limit canvas, and successful storage, comparison returns an artifact accessible
+to the caller but not another principal. With no changed pixels, or a changed image whose bounding
+canvas exceeds the limit, it instead succeeds with a null ID and the respective omission warning.
+These successful omissions are not authorization denials or storage failures; a storage failure is
+an error, not a successful omission. With permission and successful storage, optimization returns
+an artifact scoped to the caller. Originals remain byte-identical in all cases. Add Vision domain
+and application-level tests to establish the actual gate, confirmation, storage, and no-output
+paths. The current store isolation tests and declared routing do not prove these end-to-end denial
+cases; the no-changed-pixels case with `includeDiff: true` lacks a linked domain test.
 
 ### VISION-002 — Analyze an image
 
@@ -159,10 +172,12 @@ child termination/cleanup under all failures. See [worker](../src/vision_server/
 
 ### VISION-010 — Figure handoff
 
-**Future work.** Vision can analyze one already-extracted image reference; it does not parse or
-retrieve a surrounding document. A future document capability owns document parsing and figure
-extraction; its integration, owners' version compatibility, failure handling and handoff acceptance
-tests remain to be agreed. A local SVG analysis is not proof of such an integration:
+**Existing boundary, future handoff.** Vision can analyze one already-extracted image reference;
+it does not parse or retrieve a surrounding document.
+[Document Optimizer](https://github.com/ashergarland/agent-tool-server-document-optimizer/blob/d22e1d25c1e58f97b18685de531a2c91ec14ded0/README.md#vision-and-doc-rag-boundaries)
+already owns document parsing and figure extraction/inventory. Its integrated Vision handoff,
+owners' version compatibility, failure handling and handoff acceptance tests remain future work.
+A local SVG analysis is not proof of such an integration:
 [round-trip test](../tests/integration/worker-roundtrip.test.ts).
 
 ## Review overlap
