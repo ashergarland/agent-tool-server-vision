@@ -8,6 +8,12 @@ Do not add a second MCP/HTTP server, generic process supervisor, agent host, reg
 framework. Reuse Agent Tool Platform mechanics. Do not expose arbitrary commands or forward the
 parent environment to the worker.
 
+For behavior changes, first locate the controlling contract in the
+[Vision specification](docs/vision-spec.md), write the proposed spec delta and concrete acceptance
+examples, then implement and verify against them. Update affected docs, examples, and operational
+guidance in the same PR. Identify affected owners and versions for cross-repository changes;
+internal changes may explain why behavior is unchanged. Keep Vision domain tests in this repository.
+
 Before submitting a change, run the smallest affected tests and then the consolidated gates:
 
 ```bash

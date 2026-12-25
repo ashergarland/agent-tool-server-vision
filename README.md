@@ -41,6 +41,9 @@ The TypeScript catalogue in `src/tools/definitions.ts` is the MCP-facing contrac
 the worker request again and normalizes domain failures into a stable worker envelope. Platform
 then projects the result or error consistently over MCP and HTTP.
 
+See the [Vision behavior specification and coverage map](docs/vision-spec.md) for rule IDs,
+acceptance examples, evidence, and known gaps.
+
 ## Python worker prerequisites
 
 Node.js 22 and Python 3.11 through 3.13 are supported. The upper bound reflects the published
