@@ -65,6 +65,10 @@ and Vision boundary is needed. The test characterizes current behavior, not an e
 
 - Targeted test: six scenarios passed with Node 24, Python 3.12, Runtime/Testkit 0.5.2, numpy
   2.3.5, Pillow 13.0.0, and pydantic-settings 2.10.1.
+- `npm run format:check`, `lint`, `typecheck`, `test:coverage` (39 tests), `build`,
+  `metadata:validate`, `deployment:validate`, `deployment:conformance` (3 checks),
+  `openapi:emit`, and `package:smoke` passed locally.
+- `ruff check .`, `ruff format --check .`, `mypy`, and `pytest` (145 tests) passed locally.
 - Cross-principal store isolation is covered separately by
   [worker store tests](../tests/test_assets.py); these transport tests use anonymous identity and
   do not prove cross-principal transport isolation.

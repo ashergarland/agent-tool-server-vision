@@ -70,7 +70,12 @@ describe.each(['http', 'stdio'] as const)('artifact authorization over %s', (tra
               command: process.execPath,
               args: ['--import', 'tsx', 'src/stdio.ts'],
               cwd: process.cwd(),
-              env: { ...env, PATH: process.env.PATH ?? '' },
+              env: {
+                ...env,
+                PATH: process.env.PATH ?? '',
+                ...(process.env.SYSTEMROOT ? { SYSTEMROOT: process.env.SYSTEMROOT } : {}),
+                ...(process.env.WINDIR ? { WINDIR: process.env.WINDIR } : {}),
+              },
               stderr: 'pipe',
             }),
           );
@@ -156,6 +161,7 @@ describe.each(['http', 'stdio'] as const)('artifact authorization over %s', (tra
           const current = await snapshot(assets);
           if (sample.writes) {
             expect(id).toEqual(expect.any(String));
+            expect(current).toMatchObject(prior);
             expect(Object.keys(current).filter((path) => !(path in prior))).toHaveLength(2);
             expect(Object.keys(current).some((path) => path.endsWith(`${String(id)}.bin`))).toBe(
               true,
