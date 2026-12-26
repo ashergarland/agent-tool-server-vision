@@ -22,7 +22,51 @@ Acceptance examples to investigate using local fixtures:
 - With permission, changed images compared with a requested diff and a valid optimization produce
   accessible artifacts; comparison without a diff produces no artifact. Originals remain unchanged.
 
-## Results and gaps
+## Observed results
 
-Pending local execution. Transport tests, worker execution, and actual host confirmation operation
-must be reported separately; a local simulated decision is not evidence of a deployed host.
+[The isolated regression](../tests/integration/artifact-authorization.test.ts) exercises the real
+local stdio process and the assembled HTTP application via in-process injection, each with the
+real Python worker and a fresh filesystem asset root. On both transports:
+
+| Configuration                                    | Compare without diff  | Compare with diff       | Optimize                |
+| ------------------------------------------------ | --------------------- | ----------------------- | ----------------------- |
+| Mutations disabled; confirmation required        | Succeeds, no artifact | Succeeds, artifact made | Succeeds, artifact made |
+| Mutations enabled; confirmation required, absent | Succeeds, no artifact | Succeeds, artifact made | Succeeds, artifact made |
+| Mutations enabled; confirmation not required     | Succeeds, no artifact | Succeeds, artifact made | Succeeds, artifact made |
+
+Each artifact can be used as an input by the same anonymous principal, and each original remains
+byte-identical. An explicit `confirm: false` is rejected as `bad_request` / invalid tool input on
+all three calls. The store snapshot and originals remain unchanged after that rejection. It is
+schema validation, **not** evidence that a confirmation refusal reached an authorization gate.
+The protocols expose no confirmation decision in these tool inputs, so a real host refusal cannot
+be exercised here.
+
+### Minimal reproducer and disputed policy
+
+With the project's Python dependencies installed, run:
+
+```bash
+VISION_PYTHON_PATH=/absolute/path/to/python npx vitest run tests/integration/artifact-authorization.test.ts
+```
+
+In the `mutations disabled` scenario, call `compare_images` with two different local PNGs and
+`includeDiff: true`, or `optimize_image_region` with an in-bounds box. Both return artifact IDs and
+write `.bin` and `.json` files despite `MUTATIONS_ENABLED=false`. The same happens when mutations
+are enabled and confirmation is required but absent. This conflicts with the README's
+[conservative gate statement](../README.md#profiles) and the denial acceptance examples in
+VISION-001. The no-diff result also conflicts with the documented conservative gate, but whether
+that call _should_ be gated is explicitly unresolved; this evidence does not settle it.
+
+Platform 0.5.2's assembled invoker invokes the registered tool without consulting its mutation
+gate; the Vision tool schemas do not accept a confirmation field. Owner review of the Platform
+and Vision boundary is needed. The test characterizes current behavior, not an endorsement of it.
+
+## Checks and gaps
+
+- Targeted test: six scenarios passed with Node 24, Python 3.12, Runtime/Testkit 0.5.2, numpy
+  2.3.5, Pillow 13.0.0, and pydantic-settings 2.10.1.
+- Cross-principal store isolation is covered separately by
+  [worker store tests](../tests/test_assets.py); these transport tests use anonymous identity and
+  do not prove cross-principal transport isolation.
+- HTTP injection is not a network deployment; local stdio is not an actual host's confirmation
+  workflow. No provider, credential, deployment, publish, or merge was used.
