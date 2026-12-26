@@ -41,6 +41,9 @@ The TypeScript catalogue in `src/tools/definitions.ts` is the MCP-facing contrac
 the worker request again and normalizes domain failures into a stable worker envelope. Platform
 then projects the result or error consistently over MCP and HTTP.
 
+See the [Vision behavior specification and coverage map](docs/vision-spec.md) for rule IDs,
+acceptance examples, evidence, and known gaps.
+
 ## Python worker prerequisites
 
 Node.js 22 and Python 3.11 through 3.13 are supported. The upper bound reflects the published
@@ -148,10 +151,13 @@ extraction remain the document capability's responsibility.
 - `local-package`: local/package/local-process/filesystem/no external provider/mutating;
 - `hybrid-azure-package`: local/package/local-process/filesystem/external provider/mutating.
 
-`analyze_image` and `extract_text_and_layout` are read-only. `compare_images` is conservatively
-gated because `includeDiff` can create an artifact, and `optimize_image_region` always creates one.
-Set Platform `MUTATIONS_ENABLED=true` for those tools and retain confirmation when appropriate;
-neither tool modifies a source image, and artifacts remain principal-scoped until cleanup.
+`analyze_image` and `extract_text_and_layout` are classified as read-only. `compare_images` and
+`optimize_image_region` are classified as writes because they can create artifacts. The documented
+policy is to set Platform `MUTATIONS_ENABLED=true` for those tools and retain confirmation when
+appropriate. Enforcement and the no-diff policy are pending owner review in
+[issue #11](https://github.com/ashergarland/agent-tool-server-vision/issues/11) and draft
+[PR #12](https://github.com/ashergarland/agent-tool-server-vision/pull/12); do not infer enforcement
+from the declarations alone. Neither tool modifies a source image.
 
 There is no hosted or container profile. Although Platform can assemble authenticated HTTP for an
 embedding application, this repository does not claim production-ready public ingress, workload
