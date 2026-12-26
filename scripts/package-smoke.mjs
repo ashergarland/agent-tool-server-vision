@@ -4,6 +4,7 @@ import { access, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from '
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { smokePython } from './smoke-python.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const npmCli = process.env['npm_execpath'];
@@ -268,13 +269,12 @@ const main = async () => {
       assert(((await stat(installedBin)).mode & 0o111) !== 0, 'Installed bin is not executable');
     }
 
+    const python = await smokePython(installed, temporaryRoot);
     const minimalEnvironment = {
       PATH: process.env['PATH'] ?? '',
       ...(process.env['SYSTEMROOT'] ? { SYSTEMROOT: process.env['SYSTEMROOT'] } : {}),
       ...(process.env['WINDIR'] ? { WINDIR: process.env['WINDIR'] } : {}),
-      ...(process.env['VISION_PYTHON_PATH']
-        ? { VISION_PYTHON_PATH: process.env['VISION_PYTHON_PATH'] }
-        : {}),
+      ...(python ? { VISION_PYTHON_PATH: python } : {}),
       TEMP: consumer,
       TMP: consumer,
       TMPDIR: consumer,

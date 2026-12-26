@@ -185,6 +185,19 @@ public API, invokes the installed stdio executable through the packaged Python w
 non-protocol stdout, and verifies clean shutdown. Artifact conformance additionally checks Platform
 preparation, archive integrity, lifecycle restrictions, and negative cases. Nothing is published.
 
+### Python setup for release validation
+
+On Linux GitHub Actions runners, `npm run package:smoke` creates a temporary virtual environment
+outside the checkout. CI and the shared release job exercise the same setup. It prefers the
+runner's cached Python 3.11 and otherwise requires Python 3.11–3.13 with `venv` on `PATH`.
+It installs only the core dependencies declared in the **installed npm archive's** `pyproject.toml`
+and their dependencies, using binary wheels. Missing pins, unavailable wheels or failed imports
+stop validation before publication. The environment is removed with the smoke consumer.
+
+The test runs the packaged worker without installing the checkout, Azure extras or local OCR
+models. Windows CI and local runs keep using the configured interpreter and prerequisites above.
+The published CLI never provisions Python or installs dependencies.
+
 ## Temporary Pillow audit exception
 
 Vision maintainers accept [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
