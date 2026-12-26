@@ -25,7 +25,7 @@ Python worker
 The migration follows the non-TypeScript worker seam documented by the D4 template at
 `4b5a5d93c99614a6ca64d65e10f56918c45f1472`. It uses Agent Tool Platform runtime/application and
 process mechanics from the Platform line represented by
-`98ec8162fb11d5c04aee9e6f7b3625a472a0180d`. Python remains the domain implementation; image and OCR
+`4b1e9353d8c39748cc192d69e4d9c8cc319b0c03`. Python remains the domain implementation; image and OCR
 behavior was not rewritten in TypeScript.
 
 ## Tools
@@ -169,6 +169,9 @@ npm run test:coverage
 npm run build
 npm run openapi:emit
 npm run metadata:validate
+npm run deployment:validate
+npm run deployment:conformance
+npm run artifact:conformance
 npm run package:smoke
 
 ruff check .
@@ -177,16 +180,25 @@ mypy
 pytest
 ```
 
-Deployment contract validation uses a built checkout of the exact Platform revision:
-
-```bash
-AGENT_TOOL_PLATFORM_CHECKOUT=/path/to/platform-at-98ec816 npm run deployment:validate
-AGENT_TOOL_PLATFORM_CHECKOUT=/path/to/platform-at-98ec816 npm run deployment:conformance
-```
-
 The package smoke packs and installs the real npm artifact outside the repository, imports its
 public API, invokes the installed stdio executable through the packaged Python worker, checks for
-non-protocol stdout, and verifies clean shutdown. Nothing is published.
+non-protocol stdout, and verifies clean shutdown. Artifact conformance additionally checks Platform
+preparation, archive integrity, lifecycle restrictions, and negative cases. Nothing is published.
+
+## Temporary Pillow audit exception
+
+Vision maintainers accept [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+only for Pillow 13.0.0 until January 23, 2027 at 00:00 UTC. The Python audit reports the finding
+and blocks again at expiry or when it lists a fixed version. All other findings still block.
+
+The affected ImageMath integer division and modulo operations can crash a worker. Vision checks
+PNG, JPEG and WebP signatures, converts images to RGB and compares pixels with NumPy. The review
+found no direct use of the affected operations. Indirect use in optional providers remains uncertain.
+Reassess before changing input formats, image arithmetic or provider processing.
+
+Track the [upstream fix](https://github.com/python-pillow/Pillow/pull/10641). When a patched release
+is available, update the pin, remove this exception and rerun the audit with Azure and ML extras,
+the worker suite and both packed execution jobs.
 
 ## License
 
