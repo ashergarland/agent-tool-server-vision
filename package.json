@@ -34,9 +34,11 @@
     "mcp:stdio": "node dist/stdio.js",
     "openapi:emit": "tsx scripts/emit-openapi.ts openapi.json",
     "metadata:validate": "agent-tool-validate-metadata --server server.json --package package.json --registry examples/central-registry-entry.json",
-    "deployment:validate": "node scripts/validate-deployment-contract.mjs",
+    "deployment:validate": "agent-tool-validate-deployment --declaration capability-profiles.json",
     "deployment:conformance": "node scripts/run-deployment-conformance.mjs",
     "package:smoke": "node scripts/package-smoke.mjs",
+    "artifact:conformance": "node scripts/local-artifact-conformance.mjs",
+    "artifact:diagnostic": "node scripts/prepared-launch-diagnostic.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -61,20 +63,20 @@
     "ocr"
   ],
   "dependencies": {
-    "@agent-tool-platform/runtime": "0.1.3",
-    "zod": "4.4.3"
+    "@agent-tool-platform/runtime": "0.5.2",
+    "zod": "4.6.6"
   },
   "devDependencies": {
-    "@agent-tool-platform/testkit": "0.1.3",
+    "@agent-tool-platform/testkit": "0.5.2",
     "@types/node": "22.20.1",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "4.1.12",
     "eslint": "9.39.5",
     "eslint-config-prettier": "10.1.8",
     "prettier": "3.9.6",
     "tsx": "4.23.11",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.66.0",
-    "vitest": "^4.1.11"
+    "typescript-eslint": "8.77.0",
+    "vitest": "4.1.12"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

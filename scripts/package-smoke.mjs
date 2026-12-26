@@ -12,6 +12,35 @@ const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
 
+const comparisonDiagnostic = (response) => {
+  const result = response.result;
+  let code = 'unavailable';
+  let missingDependency = false;
+  if (result?.isError === true) {
+    try {
+      const payload = JSON.parse(result.content?.[0]?.text);
+      const knownCodes = [
+        'bad_request',
+        'forbidden',
+        'not_found',
+        'limit_exceeded',
+        'rate_limited',
+        'timeout',
+        'upstream_error',
+        'internal_error',
+      ];
+      if (knownCodes.includes(payload.code)) code = payload.code;
+      missingDependency = payload.message === 'Python vision dependencies are not installed';
+    } catch {
+      // Only report known structured fields, never arbitrary worker output.
+    }
+  }
+  return (
+    `isError=${result?.isError === true}, code=${code}, missingPythonDependency=${missingDependency}, ` +
+    `hasStructuredContent=${result?.structuredContent != null}`
+  );
+};
+
 const runNode = (args, options = {}) => {
   const result = spawnSync(process.execPath, args, {
     cwd: repositoryRoot,
@@ -35,7 +64,7 @@ const runNpm = (args, options = {}) => {
 };
 
 class McpClient {
-  constructor(entrypoint, cwd, processTemp) {
+  constructor(entrypoint, cwd, processTemp, environment) {
     this.buffer = '';
     this.nextId = 1;
     this.pending = new Map();
@@ -44,7 +73,7 @@ class McpClient {
     this.child = spawn(process.execPath, [entrypoint], {
       cwd,
       env: {
-        ...process.env,
+        ...environment,
         USERPROFILE: processTemp,
         TEMP: processTemp,
         TMP: processTemp,
@@ -239,7 +268,44 @@ const main = async () => {
       assert(((await stat(installedBin)).mode & 0o111) !== 0, 'Installed bin is not executable');
     }
 
+    const minimalEnvironment = {
+      PATH: process.env['PATH'] ?? '',
+      ...(process.env['SYSTEMROOT'] ? { SYSTEMROOT: process.env['SYSTEMROOT'] } : {}),
+      ...(process.env['WINDIR'] ? { WINDIR: process.env['WINDIR'] } : {}),
+      ...(process.env['VISION_PYTHON_PATH']
+        ? { VISION_PYTHON_PATH: process.env['VISION_PYTHON_PATH'] }
+        : {}),
+      TEMP: consumer,
+      TMP: consumer,
+      TMPDIR: consumer,
+    };
+    const missingRoots = spawnSync(process.execPath, [installedEntry], {
+      cwd: consumer,
+      env: minimalEnvironment,
+      encoding: 'utf8',
+      timeout: 15_000,
+      windowsHide: true,
+    });
+    assert(
+      missingRoots.status !== 0 && missingRoots.stderr.includes('VISION_ALLOWED_ROOTS'),
+      'Packed entrypoint accepted missing allowed roots',
+    );
+    const missingPython = spawnSync(process.execPath, [installedEntry], {
+      cwd: consumer,
+      env: {
+        ...minimalEnvironment,
+        VISION_ALLOWED_ROOTS: consumer,
+        VISION_PYTHON_PATH: join(consumer, 'missing-python'),
+      },
+      encoding: 'utf8',
+      timeout: 15_000,
+      windowsHide: true,
+    });
+    assert(missingPython.status !== 0 && !missingPython.error, 'Missing Python was not rejected');
+
     const fixture = join(consumer, 'smoke.svg');
+    const raster = join(consumer, 'smoke.png');
+    const unsafeSvg = join(consumer, 'unsafe.svg');
     const processTemp = join(consumer, 'process-temp');
     await mkdir(processTemp);
     await writeFile(
@@ -249,8 +315,20 @@ const main = async () => {
         '<text x="10" y="30">Revision state</text><text x="10" y="60">Degraded</text>' +
         '<text x="10" y="90">server_started address=127.0.0.1 port=4321</text></svg>',
     );
+    await writeFile(
+      raster,
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGP8//8/AymAiSTVoxpGNQwpDQBVbQMdPVIhQwAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    );
+    await writeFile(
+      unsafeSvg,
+      '<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>' +
+        '<svg xmlns="http://www.w3.org/2000/svg"><text>&xxe;</text></svg>',
+    );
 
-    client = new McpClient(installedEntry, consumer, processTemp);
+    client = new McpClient(installedEntry, consumer, processTemp, minimalEnvironment);
     const initialized = await client.initialize();
     assert(initialized.result?.serverInfo, 'Packed entrypoint returned no MCP server identity');
     assert(
@@ -295,6 +373,30 @@ const main = async () => {
       'Packed worker did not return listener evidence',
     );
     assert(result?.fallbackUsed === false, 'Packed worker unexpectedly used fallback');
+    assert(
+      result.facts.every(
+        (fact) => fact.evidence && fact.provenance?.source === 'embedded_svg_text',
+      ),
+      'Packed worker omitted visual evidence or provenance',
+    );
+    const compared = await client.request('tools/call', {
+      name: 'compare_images',
+      arguments: {
+        before: { kind: 'local_path', path: raster },
+        after: { kind: 'local_path', path: raster },
+      },
+    });
+    assert(
+      compared.result?.isError !== true &&
+        compared.result?.structuredContent?.similarityScore === 1 &&
+        compared.result?.structuredContent?.changedPixels === 0,
+      `Packed worker failed to compare identical raster images (${comparisonDiagnostic(compared)})`,
+    );
+    const unsafe = await client.request('tools/call', {
+      name: 'analyze_image',
+      arguments: { image: { kind: 'local_path', path: unsafeSvg } },
+    });
+    assert(unsafe.result?.isError === true, 'Packed worker accepted unsafe SVG');
 
     const exit = await client.shutdown();
     assert(exit.code === 0, `Packed entrypoint exited with code ${String(exit.code)}`);

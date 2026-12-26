@@ -9,7 +9,7 @@ description = "Capability-owned Python vision and OCR worker for the Agent Tool 
 requires-python = ">=3.11,<3.14"
 dependencies = [
   "numpy==2.3.5",
-  "Pillow==12.3.0",
+  "Pillow==13.0.0",
   "pydantic-settings==2.10.1",
 ]
 
