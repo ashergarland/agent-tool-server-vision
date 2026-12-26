@@ -14,7 +14,8 @@ examples, then implement and verify against them. Update affected docs, examples
 guidance in the same PR. Identify affected owners and versions for cross-repository changes;
 internal changes may explain why behavior is unchanged. Keep Vision domain tests in this repository.
 
-Before submitting a change, run the smallest affected tests and then the consolidated gates:
+Before submitting a change, run the smallest affected tests and then the consolidated gates. The
+packed checks require the Python worker's core dependencies to be installed first:
 
 ```bash
 npm ci
@@ -23,15 +24,23 @@ npm run lint
 npm run typecheck
 npm run test:coverage
 npm run build
+npm run openapi:emit
 npm run metadata:validate
+npm run deployment:validate
+npm run deployment:conformance
+python -m pip install -e '.[dev]'
+npm run artifact:conformance
 npm run package:smoke
 
-python -m pip install -e '.[dev]'
 ruff check .
 ruff format --check .
 mypy
 pytest
 ```
+
+For release validation, confirm the Python prerequisites for package smoke in the release
+environment and repeat validation on the final candidate before publishing; see
+[migration PR #8](https://github.com/ashergarland/agent-tool-server-vision/pull/8).
 
 Provider tests must use fakes; CI must not need provider credentials, network inference, model
 weights, or a live Azure resource. New image formats require explicit magic/structure, byte, and

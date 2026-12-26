@@ -1,6 +1,7 @@
 # Vision behavior specification
 
-Reviewed against main `833d97c76d92ca833650d826fb1348090df1d5a8`. This page distinguishes
+Reviewed against main `b8b2ead46ad3c8a5653bc27e145fac004dca32dd`; the original review used
+`833d97c76d92ca833650d826fb1348090df1d5a8`. This page distinguishes
 documented policy from implementation observations and unverified cases. Lifecycle describes
 intent: `unassigned` means an owner decision establishing the intended status has not been
 identified; `proposed` describes an unapproved target. Evidence is independent of lifecycle:
@@ -18,6 +19,9 @@ The public, machine-readable definitions are the
 process, and lifecycle contracts; this page describes the Vision boundary rather than duplicating
 those contracts. See [configuration](configuration.md), [assets and privacy](assets-and-privacy.md),
 [deployment](deployment.md), [providers](providers.md), and [troubleshooting](troubleshooting.md).
+At this baseline, [Runtime and Testkit](../package.json) are pinned to `0.5.2`; the deployment
+contract reference and reusable workflow revision are `4b1e9353d8c39748cc192d69e4d9c8cc319b0c03`.
+These pins have different roles and are not release evidence for Vision.
 
 ## Coverage map
 
@@ -36,9 +40,12 @@ those contracts. See [configuration](configuration.md), [assets and privacy](ass
 **Lifecycle: unassigned; evidence: partial.** Vision owns the tool declarations and domain
 behavior; Platform owns the mutation gate. The denial and annotation decisions remain unresolved.
 
-**Documented policy.** The [README](../README.md#profiles) says both tools are conservatively
-gated, including comparison without a diff: set `MUTATIONS_ENABLED=true` and retain confirmation
-when appropriate.
+**Documented policy.** The [README](../README.md#profiles) describes setting
+`MUTATIONS_ENABLED=true` for both write-classified tools, including comparison without a diff, and
+retaining confirmation when appropriate. The policy and its enforcement are under owner review in
+[issue #11](https://github.com/ashergarland/agent-tool-server-vision/issues/11) and draft
+[PR #12](https://github.com/ashergarland/agent-tool-server-vision/pull/12); the draft reports a
+discrepancy and is not merged evidence or an approved policy decision.
 
 **Observed declarations and handler behavior.** Both tools are declared `kind: write`,
 `changesState: true`, and `readOnlyHint: false`; both set `destructiveHint: false`. These
@@ -60,8 +67,9 @@ use the returned ID as an asset reference within the same principal/application 
 **Examples and evidence.** The [domain tests](../tests/test_tools.py) check identical images
 without a diff, changed images with a retrievable diff, omission at the pixel limit, and crops.
 [Asset tests](../tests/test_assets.py) exercise principal isolation at the store layer. The
-[package smoke](../scripts/package-smoke.mjs) checks the tool catalogue and a representative
-analysis invocation, not the mutation gate or artifact authorization. The
+[package smoke](../scripts/package-smoke.mjs) checks the tool catalogue, analysis evidence,
+identical-image comparison, unsafe SVG rejection, missing prerequisites and shutdown; it does not
+establish mutation-gate or artifact authorization enforcement. The
 [Platform conformance test](../tests/conformance/platform.test.ts) explicitly expects
 `destructiveHint matches kind` failures for both tools. This is an unresolved annotation/Platform
 expectation mismatch, not evidence of an authorization bypass or a decision to change policy.
@@ -79,7 +87,9 @@ an error, not a successful omission. With permission and successful storage, opt
 an artifact scoped to the caller. Originals remain byte-identical in all cases. Add Vision domain
 and application-level tests to establish the actual gate, confirmation, storage, and no-output
 paths. The current store isolation tests and declared routing do not prove these end-to-end denial
-cases; the no-changed-pixels case with `includeDiff: true` lacks a linked domain test.
+cases; the no-changed-pixels case with `includeDiff: true` lacks a linked domain test. The separate
+draft evidence and reported discrepancy remain subject to owner review in
+[PR #12](https://github.com/ashergarland/agent-tool-server-vision/pull/12).
 
 ### VISION-002 — Analyze an image
 
@@ -219,8 +229,11 @@ A local SVG analysis is not proof of such an integration:
 
 ## Review overlap
 
-[Issue #7](https://github.com/ashergarland/agent-tool-server-vision/issues/7) and its unmerged
-[PR #8](https://github.com/ashergarland/agent-tool-server-vision/pull/8) propose a Platform
-migration and expanded packed execution evidence, including changes to README, deployment guidance
-and package smoke. They have not shipped on the reviewed base. Reconcile this specification and
-rerun its evidence review if that work lands; no migration is assumed here.
+[Issue #7](https://github.com/ashergarland/agent-tool-server-vision/issues/7) and
+[PR #8](https://github.com/ashergarland/agent-tool-server-vision/pull/8) covered the Platform
+migration and packed execution evidence. PR #8 merged at
+`b8b2ead46ad3c8a5653bc27e145fac004dca32dd` after the original review; it did not publish Vision.
+Its release prerequisite is to confirm Python dependencies for package smoke and repeat release
+validation on the final candidate. [PR #12](https://github.com/ashergarland/agent-tool-server-vision/pull/12)
+is separate, draft evidence awaiting owner review; this page does not adopt its findings as a
+policy decision.
